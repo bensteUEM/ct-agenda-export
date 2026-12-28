@@ -382,7 +382,7 @@ export type AgendaItemBase = {
     meta: MetaModified;
     note: string;
     position: number;
-    responsible: {
+    responsible?: {
         /**
          * Array of all persons, who could be resolved from the text string. If a service has multiple positions, multiple objects are in the array with the same `service` text string. If a service is not yet set the `person` object will be null.
          */

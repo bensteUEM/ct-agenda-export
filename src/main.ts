@@ -1,6 +1,14 @@
 import { churchtoolsClient } from '@churchtools/churchtools-client';
 import { getEventsWithAgendas, getServiceGroups, type EventWithAgenda } from './agenda';
-import { createAgendaDocument } from './word';
+import {
+    buildExportItems,
+    createAgendaDocument,
+    renumberExportItems,
+    type ExportItem,
+    type ResponsibleNameMode,
+    type PageFormat,
+    type PageOrientation,
+} from './word';
 
 if (import.meta.env.MODE === 'development') {
     import('./utils/reset.css');
@@ -29,7 +37,12 @@ interface ExportPreferences {
     from: string;
     to: string;
     includeBeforeEvent: boolean;
+    includePostEvent: boolean;
     serviceGroupIds: number[];
+    responsibleNameMode: ResponsibleNameMode;
+    pageFormat: PageFormat;
+    pageOrientation: PageOrientation;
+    omitStandardArrangement: boolean;
 }
 
 const preferenceKey = `${KEY}:export-preferences`;
@@ -46,7 +59,12 @@ function loadPreferences(): ExportPreferences {
         from: localDate(),
         to: localDate(30),
         includeBeforeEvent: false,
+        includePostEvent: false,
         serviceGroupIds: [],
+        responsibleNameMode: 'full',
+        pageFormat: 'A5',
+        pageOrientation: 'portrait',
+        omitStandardArrangement: true,
     };
 
     try {
@@ -77,19 +95,90 @@ app.innerHTML = `
       <span id="loadStatus" class="agenda-export__status" aria-live="polite"></span>
     </header>
 
+    <section class="agenda-export__intro" aria-label="Hinweise zur Anwendung">
+      <p>
+        Diese Erweiterung erstellt aus dem Ablauf einer ChurchTools-Veranstaltung ein Word-Dokument.
+        Sie eignet sich zur Vorbereitung und zum Ausdruck von Gottesdiensten und anderen Veranstaltungen.
+      </p>
+      <p>
+        <strong>So wird es verwendet:</strong>
+        Zeitraum wählen und Veranstaltungen laden, einen Termin auswählen und gewünschte Dienstgruppen bestimmen.
+        Danach die Vorschau prüfen oder einzelne Positionen anpassen und das Word-Dokument herunterladen.
+      </p>
+      <p>
+        <strong>Hinweis:</strong> Änderungen in der Vorschau gelten ausschließlich für den Ausdruck.
+        Inhaltliche Änderungen an Notizen, Verantwortlichen oder Liedangaben bitte direkt im ChurchTools-Ablauf vornehmen.
+      </p>
+    </section>
+
     <section class="agenda-export__controls" aria-label="Exportoptionen">
-      <div class="agenda-export__field">
-        <label for="fromDate">Von</label>
-        <input id="fromDate" type="date" value="${preferences.from}">
-      </div>
-      <div class="agenda-export__field">
-        <label for="toDate">Bis</label>
-        <input id="toDate" type="date" value="${preferences.to}">
-      </div>
-      <label class="agenda-export__checkbox">
-        <input id="includeBeforeEvent" type="checkbox" ${preferences.includeBeforeEvent ? 'checked' : ''}>
-        <span>Positionen vor dem Eventstart einbeziehen</span>
-      </label>
+      <fieldset class="agenda-export__format">
+        <legend>Zeitraum</legend>
+        <div class="agenda-export__format-grid">
+          <div class="agenda-export__field">
+            <label for="fromDate">Von</label>
+            <input id="fromDate" type="date" value="${preferences.from}">
+          </div>
+          <div class="agenda-export__field">
+            <label for="toDate">Bis</label>
+            <input id="toDate" type="date" value="${preferences.to}">
+          </div>
+        </div>
+      </fieldset>
+      <fieldset class="agenda-export__format">
+        <legend>Außerhalb des Ablaufs</legend>
+        <div class="agenda-export__option-list">
+          <label class="agenda-export__checkbox">
+            <input id="includeBeforeEvent" type="checkbox" ${preferences.includeBeforeEvent ? 'checked' : ''}>
+            <span>Vor dem Eventstart einbeziehen</span>
+          </label>
+          <label class="agenda-export__checkbox">
+            <input id="includePostEvent" type="checkbox" ${preferences.includePostEvent ? 'checked' : ''}>
+            <span>Nach dem Eventende einbeziehen</span>
+          </label>
+        </div>
+      </fieldset>
+      <fieldset class="agenda-export__format">
+        <legend>Liedausgabe</legend>
+        <label class="agenda-export__checkbox">
+          <input id="omitStandardArrangement" type="checkbox" ${preferences.omitStandardArrangement ? 'checked' : ''}>
+          <span>Standard-Arrangement auslassen</span>
+        </label>
+      </fieldset>
+      <fieldset class="agenda-export__format">
+        <legend>Verantwortliche darstellen</legend>
+        <div class="agenda-export__field">
+          <label class="agenda-export__sr-only" for="responsibleNameMode">Darstellungsart</label>
+          <select id="responsibleNameMode">
+            <option value="full" ${preferences.responsibleNameMode === 'full' ? 'selected' : ''}>Name und Rolle</option>
+            <option value="short" ${preferences.responsibleNameMode === 'short' ? 'selected' : ''}>Kurzname und Rolle</option>
+            <option value="role" ${preferences.responsibleNameMode === 'role' ? 'selected' : ''}>Nur Rolle</option>
+            <option value="name-only" ${preferences.responsibleNameMode === 'name-only' ? 'selected' : ''}>Nur Name</option>
+            <option value="short-name-only" ${preferences.responsibleNameMode === 'short-name-only' ? 'selected' : ''}>Nur Kurzname</option>
+            <option value="none" ${preferences.responsibleNameMode === 'none' ? 'selected' : ''}>Nicht anzeigen</option>
+          </select>
+        </div>
+      </fieldset>
+      <fieldset class="agenda-export__format">
+        <legend>Seitenformat</legend>
+        <div class="agenda-export__format-grid">
+          <div class="agenda-export__field">
+            <label for="pageFormat">Papierformat</label>
+            <select id="pageFormat">
+              <option value="A5" ${preferences.pageFormat === 'A5' ? 'selected' : ''}>A5</option>
+              <option value="A4" ${preferences.pageFormat === 'A4' ? 'selected' : ''}>A4</option>
+              <option value="LETTER" ${preferences.pageFormat === 'LETTER' ? 'selected' : ''}>US Letter</option>
+            </select>
+          </div>
+          <div class="agenda-export__field">
+            <label for="pageOrientation">Ausrichtung</label>
+            <select id="pageOrientation">
+              <option value="portrait" ${preferences.pageOrientation === 'portrait' ? 'selected' : ''}>Hochformat</option>
+              <option value="landscape" ${preferences.pageOrientation === 'landscape' ? 'selected' : ''}>Querformat</option>
+            </select>
+          </div>
+        </div>
+      </fieldset>
       <button id="loadEvents" class="agenda-export__button agenda-export__button--secondary" type="button">
         Veranstaltungen laden
       </button>
@@ -111,26 +200,45 @@ app.innerHTML = `
       </div>
     </section>
 
-    <footer class="agenda-export__footer">
+    <section id="previewSection" class="agenda-export__preview" aria-label="Dokumentvorschau">
+      <div class="agenda-export__preview-header">
+        <h2>Vorschau und Anpassungen</h2>
+        <div class="agenda-export__preview-actions">
+          <button id="resetPreview" class="agenda-export__button agenda-export__button--secondary" type="button">
+            Änderungen zurücksetzen
+          </button>
+          <button id="exportButton" class="agenda-export__button" type="button" disabled>
+            Word-Dokument herunterladen
+          </button>
+        </div>
+      </div>
+      <p id="previewEmpty" class="agenda-export__muted">Veranstaltung auswählen, um die Vorschau zu laden.</p>
       <p id="errorMessage" class="agenda-export__error" role="alert"></p>
-      <button id="exportButton" class="agenda-export__button" type="button" disabled>
-        Word-Dokument herunterladen
-      </button>
-    </footer>
+      <div id="previewItems"></div>
+    </section>
   </main>
 `;
 
 const fromInput = document.querySelector<HTMLInputElement>('#fromDate')!;
 const toInput = document.querySelector<HTMLInputElement>('#toDate')!;
 const includeBeforeInput = document.querySelector<HTMLInputElement>('#includeBeforeEvent')!;
+const includePostInput = document.querySelector<HTMLInputElement>('#includePostEvent')!;
+const omitStandardArrangementInput = document.querySelector<HTMLInputElement>('#omitStandardArrangement')!;
+const responsibleNameModeSelect = document.querySelector<HTMLSelectElement>('#responsibleNameMode')!;
+const pageFormatSelect = document.querySelector<HTMLSelectElement>('#pageFormat')!;
+const pageOrientationSelect = document.querySelector<HTMLSelectElement>('#pageOrientation')!;
 const eventSelect = document.querySelector<HTMLSelectElement>('#eventSelect')!;
 const serviceGroupsElement = document.querySelector<HTMLDivElement>('#serviceGroups')!;
 const loadButton = document.querySelector<HTMLButtonElement>('#loadEvents')!;
 const exportButton = document.querySelector<HTMLButtonElement>('#exportButton')!;
 const loadStatus = document.querySelector<HTMLSpanElement>('#loadStatus')!;
 const errorMessage = document.querySelector<HTMLParagraphElement>('#errorMessage')!;
+const previewItemsElement = document.querySelector<HTMLDivElement>('#previewItems')!;
+const previewEmptyElement = document.querySelector<HTMLParagraphElement>('#previewEmpty')!;
+const resetPreviewButton = document.querySelector<HTMLButtonElement>('#resetPreview')!;
 
 let eventsWithAgendas: EventWithAgenda[] = [];
+let exportItems: ExportItem[] = [];
 
 function setLoading(loading: boolean): void {
     loadButton.disabled = loading;
@@ -151,7 +259,12 @@ function persistCurrentPreferences(): void {
         from: fromInput.value,
         to: toInput.value,
         includeBeforeEvent: includeBeforeInput.checked,
+        includePostEvent: includePostInput.checked,
         serviceGroupIds,
+        responsibleNameMode: responsibleNameModeSelect.value as ResponsibleNameMode,
+        pageFormat: pageFormatSelect.value as PageFormat,
+        pageOrientation: pageOrientationSelect.value as PageOrientation,
+        omitStandardArrangement: omitStandardArrangementInput.checked,
     });
 }
 
@@ -177,7 +290,10 @@ async function loadServiceGroups(): Promise<void> {
             const span = document.createElement('span');
             span.textContent = group.name ?? `Dienstgruppe ${group.id}`;
             label.append(input, span);
-            label.addEventListener('change', persistCurrentPreferences);
+            label.addEventListener('change', () => {
+                persistCurrentPreferences();
+                refreshPreview();
+            });
             serviceGroupsElement.append(label);
         });
 }
@@ -213,6 +329,7 @@ async function loadEvents(): Promise<void> {
             eventSelect.selectedIndex = 0;
         }
         persistCurrentPreferences();
+        refreshPreview();
         setLoading(false);
     } catch (error) {
         setLoading(false);
@@ -233,6 +350,178 @@ function formatEventDate(value: string | undefined): string {
     }).format(new Date(value));
 }
 
+function selectedServiceGroupMap(): Map<number, string> {
+    return new Map(
+        Array.from(serviceGroupsElement.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'))
+            .filter((input) => input.checked)
+            .map((input) => [
+                Number(input.value),
+                input.nextElementSibling?.textContent?.trim() ?? 'Dienstgruppe',
+            ]),
+    );
+}
+
+function refreshPreview(): void {
+    if (eventSelect.value === '') {
+        exportItems = [];
+        previewItemsElement.innerHTML = '';
+        previewEmptyElement.hidden = false;
+        previewEmptyElement.textContent = 'Veranstaltung auswählen, um die Vorschau zu laden.';
+        return;
+    }
+
+    const selected = eventsWithAgendas[Number(eventSelect.value)];
+    if (!selected) return;
+
+    exportItems = buildExportItems(
+        selected.agenda,
+        selectedServiceGroupMap(),
+        {
+            includeBeforeEvent: includeBeforeInput.checked,
+            includePostEvent: includePostInput.checked,
+            responsibleNameMode: responsibleNameModeSelect.value as ResponsibleNameMode,
+            omitStandardArrangement: omitStandardArrangementInput.checked,
+        },
+    );
+    renderPreview();
+}
+
+function renderPreview(): void {
+    previewItemsElement.innerHTML = '';
+    previewEmptyElement.hidden = exportItems.length > 0;
+
+    if (exportItems.length === 0) {
+        previewEmptyElement.textContent = 'Die Auswahl enthält keine Agenda-Positionen.';
+        return;
+    }
+
+    exportItems.forEach((item, index) => {
+        const card = document.createElement('article');
+        card.className = `agenda-export__preview-item${item.isPostEvent ? ' agenda-export__preview-item--post' : ''}`;
+
+        const toolbar = document.createElement('div');
+        toolbar.className = 'agenda-export__preview-toolbar';
+
+        const includeLabel = document.createElement('label');
+        includeLabel.className = 'agenda-export__checkbox';
+        const includeInput = document.createElement('input');
+        includeInput.type = 'checkbox';
+        includeInput.checked = item.included;
+        includeInput.addEventListener('change', () => {
+            item.included = includeInput.checked;
+        });
+        const includeText = document.createElement('span');
+        includeText.textContent = item.isHeader
+            ? 'Abschnitt übernehmen'
+            : item.isPostEvent
+              ? 'Nach-Event-Position übernehmen'
+              : 'Position übernehmen';
+        includeLabel.append(includeInput, includeText);
+
+        const moveControls = document.createElement('div');
+        moveControls.className = 'agenda-export__move-controls';
+        const moveUp = document.createElement('button');
+        moveUp.type = 'button';
+        moveUp.textContent = '↑';
+        moveUp.title = 'Nach oben';
+        moveUp.disabled = index === 0;
+        moveUp.addEventListener('click', () => {
+            [exportItems[index - 1], exportItems[index]] =
+                [exportItems[index], exportItems[index - 1]];
+            exportItems = renumberExportItems(exportItems);
+            renderPreview();
+        });
+        const moveDown = document.createElement('button');
+        moveDown.type = 'button';
+        moveDown.textContent = '↓';
+        moveDown.title = 'Nach unten';
+        moveDown.disabled = index === exportItems.length - 1;
+        moveDown.addEventListener('click', () => {
+            [exportItems[index], exportItems[index + 1]] =
+                [exportItems[index + 1], exportItems[index]];
+            exportItems = renumberExportItems(exportItems);
+            renderPreview();
+        });
+        moveControls.append(moveUp, moveDown);
+        toolbar.append(includeLabel, moveControls);
+        card.append(toolbar);
+
+        const titleLabel = document.createElement('label');
+        titleLabel.className = 'agenda-export__preview-field';
+        const titleInput = document.createElement('input');
+        titleInput.setAttribute('aria-label', 'Überschrift');
+        titleInput.value = item.title;
+        titleInput.addEventListener('input', () => {
+            item.title = titleInput.value;
+        });
+        titleLabel.append(titleInput);
+        card.append(titleLabel);
+
+        if (item.songDetails) {
+            const songLabel = document.createElement('label');
+            songLabel.className = 'agenda-export__preview-field';
+            const songInput = document.createElement('input');
+            songInput.setAttribute('aria-label', 'Liedinformationen');
+            songInput.value = item.songDetails;
+            songInput.addEventListener('input', () => {
+                item.songDetails = songInput.value;
+            });
+            songLabel.append(songInput);
+            card.append(songLabel);
+        }
+
+        if (!item.isHeader) {
+            const responsibilityLabel = document.createElement('label');
+            responsibilityLabel.className = 'agenda-export__preview-field';
+            responsibilityLabel.textContent = '';
+            const responsibilityInput = document.createElement('textarea');
+            responsibilityInput.rows = 1;
+            responsibilityInput.setAttribute('aria-label', 'Verantwortliche');
+            responsibilityInput.value = item.responsibility;
+            responsibilityInput.addEventListener('input', () => {
+                item.responsibility = responsibilityInput.value;
+            });
+            responsibilityLabel.append(responsibilityInput);
+            card.append(responsibilityLabel);
+
+            const noteLabel = document.createElement('label');
+            noteLabel.className = 'agenda-export__preview-field';
+            noteLabel.textContent = '';
+            const noteInput = document.createElement('textarea');
+            noteInput.rows = 1;
+            noteInput.setAttribute('aria-label', 'Notiz');
+            noteInput.value = item.note;
+            noteInput.addEventListener('input', () => {
+                item.note = noteInput.value;
+            });
+            noteLabel.append(noteInput);
+            card.append(noteLabel);
+        }
+
+        if (item.serviceNotes.length > 0) {
+            const notes = document.createElement('div');
+            notes.className = 'agenda-export__service-notes';
+            item.serviceNotes.forEach((note, noteIndex) => {
+                const noteLabel = document.createElement('label');
+                noteLabel.className = 'agenda-export__preview-field';
+                noteLabel.textContent = `Bemerkung für ${note.name}`;
+                const noteInput = document.createElement('textarea');
+                noteInput.rows = 2;
+                noteInput.value = note.note;
+                noteInput.addEventListener('input', () => {
+                    note.note = noteInput.value;
+                    item.serviceNotes[noteIndex] = note;
+                });
+                noteLabel.append(noteInput);
+                notes.append(noteLabel);
+            });
+            card.append(notes);
+        }
+
+        previewItemsElement.append(card);
+    });
+}
+
 async function exportSelectedAgenda(): Promise<void> {
     if (eventSelect.value === '') return;
     showError('');
@@ -241,21 +530,16 @@ async function exportSelectedAgenda(): Promise<void> {
         const selected = eventsWithAgendas[Number(eventSelect.value)];
         if (!selected) throw new Error('Bitte eine Veranstaltung auswählen.');
 
-        const selectedServiceGroupIds = Array.from(
-            serviceGroupsElement.querySelectorAll<HTMLInputElement>('input[type="checkbox"]:checked'),
-            (input) => Number(input.value),
-        );
         persistCurrentPreferences();
 
         const blob = await createAgendaDocument(
             selected.agenda,
             selected.event,
-            new Map(
-                Array.from(serviceGroupsElement.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'))
-                    .filter((input) => selectedServiceGroupIds.includes(Number(input.value)))
-                    .map((input) => [Number(input.value), input.nextElementSibling?.textContent ?? 'Dienstgruppe']),
-            ),
-            includeBeforeInput.checked,
+            renumberExportItems(exportItems),
+            {
+                format: pageFormatSelect.value as PageFormat,
+                orientation: pageOrientationSelect.value as PageOrientation,
+            },
         );
 
         const url = URL.createObjectURL(blob);
@@ -277,10 +561,21 @@ loadButton.addEventListener('click', loadEvents);
 exportButton.addEventListener('click', exportSelectedAgenda);
 eventSelect.addEventListener('change', () => {
     exportButton.disabled = eventSelect.value === '';
+    refreshPreview();
 });
 includeBeforeInput.addEventListener('change', persistCurrentPreferences);
+includeBeforeInput.addEventListener('change', refreshPreview);
+includePostInput.addEventListener('change', persistCurrentPreferences);
+includePostInput.addEventListener('change', refreshPreview);
+omitStandardArrangementInput.addEventListener('change', persistCurrentPreferences);
+omitStandardArrangementInput.addEventListener('change', refreshPreview);
+responsibleNameModeSelect.addEventListener('change', persistCurrentPreferences);
+responsibleNameModeSelect.addEventListener('change', refreshPreview);
+pageFormatSelect.addEventListener('change', persistCurrentPreferences);
+pageOrientationSelect.addEventListener('change', persistCurrentPreferences);
 fromInput.addEventListener('change', persistCurrentPreferences);
 toInput.addEventListener('change', persistCurrentPreferences);
+resetPreviewButton.addEventListener('click', refreshPreview);
 
 try {
     await Promise.all([loadServiceGroups(), loadEvents()]);
