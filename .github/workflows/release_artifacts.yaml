@@ -24,6 +24,8 @@ jobs:
       - run: npm ci
 
       - name: Build ChurchTools extension package
+        env:
+          VITE_KEY: ct-agenda-export
         run: npm run deploy
 
       - name: Find release ZIP
