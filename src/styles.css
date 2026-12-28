@@ -1,0 +1,171 @@
+.agenda-export {
+    min-height: 100vh;
+    box-sizing: border-box;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 24px;
+    color: #1f2937;
+    background: #fff;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.agenda-export * {
+    box-sizing: border-box;
+}
+
+.agenda-export__header,
+.agenda-export__controls,
+.agenda-export__workspace,
+.agenda-export__footer {
+    display: flex;
+}
+
+.agenda-export__header {
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+
+.agenda-export h1,
+.agenda-export h2,
+.agenda-export p {
+    margin-top: 0;
+}
+
+.agenda-export h1 {
+    margin-bottom: 0;
+}
+
+.agenda-export h2 {
+    font-size: 16px;
+}
+
+.agenda-export__eyebrow {
+    margin-bottom: 4px;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.agenda-export__status {
+    color: #64748b;
+}
+
+.agenda-export__controls {
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: end;
+    padding: 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+}
+
+.agenda-export__field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.agenda-export input,
+.agenda-export select {
+    min-height: 38px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+}
+
+.agenda-export__field input {
+    padding: 7px 10px;
+}
+
+.agenda-export__checkbox,
+.agenda-export__group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.agenda-export__checkbox {
+    min-height: 38px;
+}
+
+.agenda-export__workspace {
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.agenda-export__panel {
+    flex: 1;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+}
+
+.agenda-export__panel select {
+    width: 100%;
+    padding: 6px;
+}
+
+.agenda-export__groups {
+    max-height: 260px;
+    overflow-y: auto;
+}
+
+.agenda-export__group {
+    min-height: 34px;
+}
+
+.agenda-export__muted {
+    color: #64748b;
+}
+
+.agenda-export__footer {
+    min-height: 72px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.agenda-export__error {
+    color: #b91c1c;
+    margin-bottom: 0;
+}
+
+.agenda-export__button {
+    min-height: 40px;
+    border: 0;
+    border-radius: 6px;
+    padding: 9px 14px;
+    color: #fff;
+    background: #16a34a;
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.agenda-export__button--secondary {
+    background: #475569;
+}
+
+.agenda-export__button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+@media (max-width: 700px) {
+    .agenda-export {
+        padding: 16px;
+    }
+
+    .agenda-export__workspace {
+        flex-direction: column;
+    }
+
+    .agenda-export__footer {
+        align-items: stretch;
+        flex-direction: column;
+        justify-content: center;
+    }
+}

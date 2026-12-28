@@ -2,6 +2,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
 import { execSync } from 'child_process';
 import { fileURLToPath } from 'url';
 
@@ -50,7 +51,7 @@ try {
     // Create ZIP archive using system zip command or PowerShell on Windows
     const zipCommand = os.platform() === 'win32'
         ? `powershell -WorkingDirectory "${rootDir}" -ExecutionPolicy Unrestricted -Command "Compress-Archive -Path 'dist/*' -DestinationPath '${archivePath}' -Force"`
-        : `cd "${rootDir}" && zip -r "${archivePath}" dist/ -x "*.map" "*.DS_Store"`;
+        : `cd "${distDir}" && zip -r "${archivePath}" . -x "*.map" "*.DS_Store"`;
     execSync(zipCommand, { stdio: 'inherit' });
     
     console.log('✅ Package created successfully!');

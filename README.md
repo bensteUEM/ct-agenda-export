@@ -1,6 +1,15 @@
-# ChurchTools Extension Boilerplate
+# ChurchTools Agenda Export
 
-This project provides a boilerplate for building your own extension for [ChurchTools](https://www.church.tools).
+This ChurchTools extension exports a selected event agenda to a downloadable Microsoft Word document.
+
+It provides:
+
+- A configurable 30-day or custom event date range.
+- A list containing only events that have agendas.
+- Optional service-group notes.
+- An option to include or exclude items marked as before the event.
+- Per-browser saved export preferences.
+- Direct `.docx` downloads.
 
 ## Getting Started
 
@@ -30,7 +39,7 @@ The container includes the tools mentioned in the prerequisites pre-installed an
 
 ## Configuration
 
-Copy `.env-example` to `.env` and fill in your data.
+Copy `.env-example` to `.env` and use `ct-agenda-export` as `VITE_KEY`.
 
 In the `.env` file, configure the necessary constants for your project. This file is included in `.gitignore` to prevent sensitive data from being committed to version control.
 
@@ -93,21 +102,26 @@ You can find the package in the `releases` directory.
 
 ## API
 
-Following endpoints are available. Permissions are possible per route. Types are documented in `ct-types.d.ts` (CustomModuleCreate, CustomModuleDataCategoryCreate, CustomModuleDataValueCreate)
+The extension uses:
 
-GET `/custommodules` get all extensions  
-GET `/custommodules/{extensionkey}` get an extensions by its key  
-GET `/custommodules/{moduleId}` get an extension by its ID
+- `GET /events`
+- `GET /events/{eventId}/agenda`
+- `GET /servicegroups`
 
-GET `/custommodules/{moduleId}/customdatacategories`  
-POST `/custommodules/{moduleId}/customdatacategories`  
-PUT `/custommodules/{moduleId}/customdatacategories/{dataCategoryId}`  
-DELETE `/custommodules/{moduleId}/customdatacategories/{dataCategoryId}`
+Types are documented in [src/utils/ct-types.d.ts](./src/utils/ct-types.d.ts).
 
-GET `/custommodules/{moduleId}/customdatacategories/{dataCategoryId}/customdatavalues`  
-POST `/custommodules/{moduleId}/customdatacategories/{dataCategoryId}/customdatavalues`  
-PUT `/custommodules/{moduleId}/customdatacategories/{dataCategoryId}/customdatavalues/{valueId}`  
-DELETE `/custommodules/{moduleId}/customdatacategories/{dataCategoryId}/customdatavalues/{valueId}`
+## Usage
+
+1. Choose a date range.
+2. Load the matching events.
+3. Select an event.
+4. Select the service groups whose notes should appear.
+5. Choose whether items before the event should be included.
+6. Download the Word document.
+
+## Attribution
+
+This implementation is based on the behavior of [ChurchToolsAgendaZuWord](https://github.com/bensteUEM/ChurchToolsAgendaZuWord), which is provided under CC-BY-SA 2.0.
 
 ## Support
 
